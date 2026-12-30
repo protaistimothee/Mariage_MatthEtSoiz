@@ -42,6 +42,22 @@ function arreter(l) {
   l.bouton.setAttribute("aria-pressed", "false");
 }
 
+async function diagnostiquer(fichier, erreur) {
+  const adresse = new URL(fichier, location.href).href;
+  let cause = "lecture refusée (" + erreur.name + ")";
+  if (location.protocol.startsWith("http")) {
+    try {
+      const reponse = await fetch(adresse, { method: "HEAD", cache: "no-store" });
+      if (!reponse.ok) cause = "fichier introuvable (erreur " + reponse.status + ")";
+      else if (erreur.name === "NotSupportedError")
+        cause = "fichier trouvé, mais ce n’est pas un MP3 lisible";
+    } catch { cause = "le serveur ne répond pas"; }
+  } else if (erreur.name === "NotSupportedError") {
+    cause = "fichier introuvable ou format illisible";
+  }
+  message.textContent = cause + " : " + adresse;
+}
+
 PISTES.forEach(([titre, fichier, depart]) => {
   const ligne = document.createElement("div");
   ligne.className = "piste";
@@ -71,7 +87,7 @@ PISTES.forEach(([titre, fichier, depart]) => {
     audio.play().catch(e => {
       if (e.name === "AbortError") return; // arrêt avant le début
       arreter(l);
-      message.textContent = "Impossible de lire " + fichier + " : vérifie le nom et le dossier.";
+      diagnostiquer(fichier, e);
     });
   };
 
