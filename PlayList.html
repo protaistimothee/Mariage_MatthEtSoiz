@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extraits musicaux</title>
+<style>
+  :root { color-scheme: light dark; --fond:#fff; --texte:#181a20; --trait:#d9dbe1; --actif:#3346d3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fond:#14161c; --texte:#eceef3; --trait:#31343e; --actif:#93a1ff; }
+  }
+  body { margin:0 auto; max-width:30rem; padding:2rem 1.25rem; background:var(--fond); color:var(--texte); font:1.05rem/1.4 system-ui, sans-serif; }
+  .piste { display:flex; align-items:center; gap:1rem; padding:.9rem 0; border-bottom:1px solid var(--trait); }
+  button { flex:none; width:3rem; height:3rem; border-radius:50%; border:2px solid var(--actif); background:none; color:var(--actif); font-size:1rem; cursor:pointer; }
+  button[aria-pressed="true"] { background:var(--actif); color:var(--fond); }
+  #message { min-height:1.4em; }
+</style>
+</head>
+<body>
+<main id="liste"></main>
+<p id="message" role="status"></p>
+
+<script>
+const DUREE = 35; // secondes
+
+// titre, fichier, départ en secondes
+const PISTES = [
+  ["Bachelet : En l’an 2001",           "musiques/bachelet.mp3",     57],
+  ["Magic System : Magic in the Air",   "musiques/magic.mp3",         0],
+  ["PV Nova et Cyrus North : Rap philo","musiques/rapphilo.mp3",      0],
+  ["Gaël Faye : Tôt le matin",          "musiques/totlematin.mp3",   27],
+  ["Pentatonix : Hallelujah",           "musiques/hallelujah.mp3",    0],
+  ["Christopher Tin : Baba Yetu",       "musiques/babayetu.mp3",     16]
+];
+
+const message = document.getElementById("message");
+const lecteurs = [];
+
+function arreter(l) {
+  l.audio.pause();
+  l.bouton.textContent = "▶";
+  l.bouton.setAttribute("aria-pressed", "false");
+}
+
+PISTES.forEach(([titre, fichier, depart]) => {
+  const ligne = document.createElement("div");
+  ligne.className = "piste";
+
+  const bouton = document.createElement("button");
+  bouton.setAttribute("aria-label", titre);
+
+  const nom = document.createElement("span");
+  nom.textContent = titre;
+
+  const audio = new Audio(fichier);
+  audio.preload = "metadata";
+
+  const l = { audio, bouton };
+  lecteurs.push(l);
+  arreter(l);
+
+  bouton.onclick = () => {
+    const enCours = bouton.getAttribute("aria-pressed") === "true";
+    lecteurs.forEach(arreter);          // une seule musique à la fois
+    message.textContent = "";
+    if (enCours) return;                // second clic : stop
+
+    audio.currentTime = depart;
+    bouton.textContent = "■";
+    bouton.setAttribute("aria-pressed", "true");
+    audio.play().catch(e => {
+      if (e.name === "AbortError") return; // arrêt avant le début
+      arreter(l);
+      message.textContent = "Impossible de lire " + fichier + " : vérifie le nom et le dossier.";
+    });
+  };
+
+  // arrêt après 35 secondes de musique
+  audio.ontimeupdate = () => {
+    if (audio.currentTime >= depart + DUREE) arreter(l);
+  };
+  audio.onended = () => arreter(l);
+
+  ligne.append(bouton, nom);
+  document.getElementById("liste").append(ligne);
+});
+</script>
+</body>
+</html>
